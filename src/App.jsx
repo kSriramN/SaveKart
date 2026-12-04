@@ -196,9 +196,9 @@ export default function App() {
 
   const t = translations[lang];
 
-  const baseInputClass = darkMode 
+  const baseInputClass = 'min-w-0 max-w-full ' + (darkMode 
     ? 'bg-gray-700 text-white border-gray-600 focus:ring-blue-400' 
-    : 'bg-white text-black border-gray-300 focus:ring-blue-500';
+    : 'bg-white text-black border-gray-300 focus:ring-blue-500');
 
   // Helper to show brief toast notification
   const showToast = (message) => {
@@ -408,7 +408,7 @@ export default function App() {
   });
 
   return (
-    <div className={`min-h-screen p-4 max-w-md mx-auto shadow-md border font-sans pb-24 print:bg-white print:p-0 relative ${darkMode ? 'bg-gray-900 text-white' : 'bg-slate-50 text-gray-900'}`}>
+    <div className={`min-h-screen [overflow-wrap:anywhere] p-4 max-w-md mx-auto shadow-md border font-sans pb-24 print:bg-white print:p-0 relative ${darkMode ? 'bg-gray-900 text-white' : 'bg-slate-50 text-gray-900'}`}>
       
       {/* Toast Notification Popup */}
       {toastMsg && (
@@ -447,7 +447,7 @@ export default function App() {
             <form onSubmit={handleAddItem} className="space-y-4">
               <input type="text" placeholder={t.writePlaceholder} className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemName} onChange={(e) => setNewItemName(e.target.value)} />
               
-              <div className={`flex gap-2 items-center p-2 rounded-lg border ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50'}`}>
+              <div className={`flex flex-wrap gap-2 items-center p-2 rounded-lg border ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50'}`}>
                 <label className="text-sm font-medium pl-1">{t.qtyLabel}</label>
                 <input type="number" step="any" className={`w-16 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemQty} onChange={(e) => setNewItemQty(e.target.value)} />
                 <select className={`flex-1 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemUnit} onChange={(e) => setNewItemUnit(e.target.value)}>
@@ -457,8 +457,8 @@ export default function App() {
                 </select>
               </div>
               
-              <div className={`flex gap-2 items-center p-2 rounded-lg border ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50'}`}>
-                 <label className="text-sm font-medium pl-1">{t.categoryLabel}</label>
+              <div className={`flex flex-wrap gap-2 items-center p-2 rounded-lg border ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50'}`}>
+                 <label className="w-full text-sm font-medium pl-1">{t.categoryLabel}</label>
                  <select className={`flex-1 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemCategory} onChange={(e) => setNewItemCategory(e.target.value)}>
                     {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
                  </select>
@@ -518,14 +518,14 @@ export default function App() {
               return (
                 <React.Fragment key={item.id}>
                   {showHeader && item.status !== 'done' && <div className={`text-xs font-bold px-3 py-1 ${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-700'}`}>{categories.find(c => c.id === item.categoryId)?.name}</div>}
-                  <div onClick={() => setEditData({...item})} className={`p-3 border-b cursor-pointer flex justify-between items-center ${item.status !== 'done' ? (darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-700' : 'bg-yellow-100 border-yellow-200 hover:bg-yellow-50') : (darkMode ? 'bg-gray-900 opacity-50 border-gray-800' : 'line-through opacity-50 bg-white')}`}>
+                  <div onClick={() => setEditData({...item})} className={`p-3 border-b cursor-pointer flex flex-wrap gap-x-3 gap-y-2 justify-between items-center ${item.status !== 'done' ? (darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-700' : 'bg-yellow-100 border-yellow-200 hover:bg-yellow-50') : (darkMode ? 'bg-gray-900 opacity-50 border-gray-800' : 'line-through opacity-50 bg-white')}`}>
                     
                     {/* LEFT SIDE: Number, Icon, Name, Search, and Quantity */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-gray-500">{index + 1}.</span>
                       <span className="text-2xl">{getSmartIcon(item.name)}</span>
                       
-                      <div>
+                      <div className="min-w-0 flex-1">
                         {/* --- TRANSLATION LOOKUP START --- */}
                         <div className="flex items-center gap-2">
                           <div className={darkMode ? 'text-gray-100' : 'text-gray-900'}>{item.name}</div>
@@ -545,7 +545,7 @@ export default function App() {
                     </div>
 
                     {/* RIGHT SIDE: Price and Delete Button */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <button className="print:hidden text-xs font-bold text-blue-600" onClick={e => {
                         e.stopPropagation(); updateItem({ ...item, status: item.status === 'done' ? 'pending' : 'done' });
                       }}>{item.status === 'done' ? label('Restore', 'పునరుద్ధరించు') : label('Purchased', 'కొన్నాను')}</button>
@@ -569,7 +569,7 @@ export default function App() {
           {/* --- PERCENTAGE CALCULATOR START --- */}
           <div className={`p-4 rounded-xl shadow-sm border mt-4 print:hidden ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
             <h3 className="text-sm font-bold text-blue-600 mb-3">🧮 Quick Discount Calculator</h3>
-            <div className="flex gap-2 items-center">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
               <input 
                 type="number" 
                 placeholder="Price" 
@@ -581,12 +581,12 @@ export default function App() {
               <input 
                 type="number" 
                 placeholder="%" 
-                className={`w-20 p-2 border rounded-lg focus:outline-none focus:ring-2 text-sm ${baseInputClass}`}
+                className={`w-full p-2 border rounded-lg focus:outline-none focus:ring-2 text-sm ${baseInputClass}`}
                 value={calcPercent}
                 onChange={(e) => setCalcPercent(e.target.value)}
               />
-              <span className="font-bold text-gray-400">=</span>
-              <div className={`w-24 p-2 border rounded-lg text-sm font-bold flex items-center justify-center ${darkMode ? 'bg-gray-700 border-gray-600 text-green-400' : 'bg-gray-50 text-green-700'}`}>
+              <div className={`col-span-3 min-w-0 flex flex-wrap justify-between gap-x-2 p-2 border rounded-lg text-sm font-bold ${darkMode ? 'bg-gray-700 border-gray-600 text-green-400' : 'bg-gray-50 text-green-700'}`}>
+                <span>{label('Discount', 'తగ్గింపు')}</span>
                 {calcAmount && calcPercent ? (parseFloat(calcAmount) * (parseFloat(calcPercent) / 100)).toFixed(2) : '0.00'}
               </div>
             </div>
@@ -676,8 +676,8 @@ export default function App() {
                   </div>
                 ))}
              </div>
-             <div className="flex gap-2">
-                <input type="text" className={`flex-1 p-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${baseInputClass}`} placeholder="New category name" value={newCatInput} onChange={(e) => setNewCatInput(e.target.value)}/>
+             <div className="flex flex-wrap gap-2">
+                <input type="text" className={`grow basis-40 p-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${baseInputClass}`} placeholder="New category name" value={newCatInput} onChange={(e) => setNewCatInput(e.target.value)}/>
                 <button onClick={handleAddCategory} className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-lg">{t.addCatBtn}</button>
              </div>
           </div>
@@ -741,7 +741,7 @@ export default function App() {
             
             updateItem({ ...editData, actualPrice: Number(editData.actualPrice) || 0 });
             setEditData(null); 
-          }} className={`p-5 rounded-xl w-full max-w-xs space-y-4 border ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white text-gray-800'}`}>
+          }} className={`max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 rounded-xl w-full max-w-xs space-y-4 border ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white text-gray-800'}`}>
             
             <h3 className="font-bold text-lg text-center">{t.pricePrompt}</h3>
             
@@ -782,7 +782,7 @@ export default function App() {
       {/* NEW: Trip Summary Modal */}
       {summaryData !== null && (
          <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-            <div className={`p-6 rounded-2xl w-full max-w-sm space-y-5 text-center shadow-2xl border-4 border-green-500 ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'}`}>
+            <div className={`max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 rounded-2xl w-full max-w-sm space-y-5 text-center shadow-2xl border-4 border-green-500 ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'}`}>
                <div className="text-5xl">🎊</div>
                <h2 className="text-2xl font-bold text-green-500">{t.tripSummaryTitle}</h2>
                
