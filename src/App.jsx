@@ -3,6 +3,14 @@ import Tesseract from 'tesseract.js';
 
 import { useWorkspace, useSyncStatus, write, recoveryKey, restore, startSync, keepSeparateCopy } from './storage';
 
+const navigation = [
+  { tab: 'input', en: 'Add', te: 'జోడించు', icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 12h8m-4-4v8" /></> },
+  { tab: 'templates', en: 'Templates', te: 'టెంప్లేట్లు', icon: <><rect x="7" y="6" width="13" height="15" rx="2" /><path d="M16 3H6a2 2 0 0 0-2 2v12m6-6h7m-7 4h5" /></> },
+  { tab: 'list', en: 'My List', te: 'నా జాబితా', icon: <><path d="M2 4h3l2.2 11h11.5l2.1-8H6" /><circle cx="9" cy="19" r="1" /><circle cx="18" cy="19" r="1" /></> },
+  { tab: 'history', en: 'History', te: 'చరిత్ర', icon: <><path d="M3.5 10a8.5 8.5 0 1 1 1.3 7.1M3 5v5h5m4-3v5l3 2" /></> },
+  { tab: 'settings', en: 'Settings', te: 'సెట్టింగ్స్', icon: <><path d="M3 7h5m4 0h9M3 17h10m4 0h4" /><circle cx="10" cy="7" r="2.5" /><circle cx="15" cy="17" r="2.5" /></> },
+];
+
 const initialLists = [{ id: 'first', name: 'My List', items: [] }];
 const copyItems = items => items.map(item => ({ ...item, id: crypto.randomUUID(), status: 'pending' }));
 // Translation Dictionary
@@ -705,13 +713,26 @@ export default function App() {
         </div>
       )}
 
-      <div className={`fixed bottom-0 left-0 right-0 border-t max-w-md mx-auto flex justify-around p-3 z-40 print:hidden ${darkMode ? 'bg-gray-900 border-gray-700' : 'bg-white'}`}>
-        <button onClick={() => openEntry('draft')} className={`font-bold transition-colors ${activeTab === 'input' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-300'}`}>{t.tabInput}</button>
-        <button onClick={() => setActiveTab('templates')} className={activeTab === 'templates' ? 'font-bold text-blue-600' : 'text-gray-500'}>{label('Templates', 'టెంప్లేట్లు')}</button>
-        <button onClick={() => setActiveTab('list')} className={`font-bold transition-colors ${activeTab === 'list' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-300'}`}>{t.tabList}</button>
-        <button onClick={() => setActiveTab('history')} className={`font-bold transition-colors ${activeTab === 'history' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-300'}`}>{t.tabHistory}</button>
-        <button onClick={() => setActiveTab('settings')} className={`font-bold transition-colors ${activeTab === 'settings' ? 'text-blue-600' : 'text-gray-400 hover:text-gray-300'}`}>{t.tabSettings}</button>
-      </div>
+      <nav aria-label={label('Main navigation', 'ప్రధాన మెనూ')} lang={lang}
+        className={`fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-md grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_14px_rgba(15,23,42,0.08)] print:hidden ${darkMode ? 'border-slate-700 bg-gray-900' : 'border-slate-200 bg-white'}`}>
+        {navigation.map(({ tab, en, te, icon }) => {
+          const selected = activeTab === tab;
+          const colors = selected
+            ? (darkMode ? 'text-blue-300' : 'text-blue-700')
+            : (darkMode ? 'text-slate-300' : 'text-slate-600');
+          return (
+            <button key={tab} type="button" aria-current={selected ? 'page' : undefined}
+              onClick={() => tab === 'input' ? openEntry('draft') : setActiveTab(tab)}
+              className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-1 text-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] ${colors}`}>
+              <span className={`grid h-7 w-11 place-items-center rounded-full ${selected ? (darkMode ? 'bg-blue-950' : 'bg-blue-50') : ''}`}>
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+              </span>
+              <span className={`text-[0.75rem] leading-5 ${selected ? 'font-bold' : 'font-medium'}`}>{label(en, te)}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {editData !== null && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 print:hidden">
