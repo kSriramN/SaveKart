@@ -1,7 +1,20 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// https://vite.dev/config/
+// GitHub Pages serves the checked-in HTML. Vite always builds from source.
 export default defineConfig({
-  plugins: [react()],
+  base: './',
+  plugins: [
+    react(),
+    {
+      name: 'savekart-source-entry',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html) {
+          return html.replace(/<!-- app:start -->[\s\S]*?<!-- app:end -->/,
+            '<script type="module" src="/src/main.jsx"></script>')
+        },
+      },
+    },
+  ],
 })

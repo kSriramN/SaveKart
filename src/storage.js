@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+export const localOnly = location.hostname.endsWith('.github.io');
 const cache = 'savekart.workspace.v1';
 const newKey = () => crypto.randomUUID().replaceAll('-', '');
 const fresh = () => ({ key: newKey(), revision: null, data: {}, dirty: false });
@@ -56,12 +57,13 @@ export async function restore(key) {
 }
 
 function schedule(delay) {
+  if (localOnly) return;
   clearTimeout(timer);
   timer = setTimeout(sync, delay);
 }
 
 async function sync() {
-  if (busy) return;
+  if (localOnly || busy) return;
   busy = true;
   let delay = 30000;
   try {

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Tesseract from 'tesseract.js';
 
-import { useWorkspace, useSyncStatus, write, recoveryKey, restore, startSync, keepSeparateCopy } from './storage';
+import { localOnly, useWorkspace, useSyncStatus, write, recoveryKey, restore, startSync, keepSeparateCopy } from './storage';
 
 const navigation = [
   { tab: 'input', en: 'Add', te: 'జోడించు', icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 12h8m-4-4v8" /></> },
@@ -758,6 +758,10 @@ export default function App() {
           <div className={`p-5 rounded-xl border shadow-sm ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
             <h3 className="font-bold text-blue-600 mb-3">{t.dataMgmtTitle}</h3>
             
+            {localOnly ? (
+              <p role="status">{label('Saved in this browser only. Clearing site data removes these lists.', 'ఈ బ్రౌజర్‌లో మాత్రమే సేవ్ అవుతుంది. సైట్ డేటా తొలగిస్తే జాబితాలు పోతాయి.')}</p>
+            ) : (
+              <>
             <p role="status" className="text-sm mb-2">{syncStatus === 'saved' ? label('Cloud connected', 'క్లౌడ్ కనెక్ట్ అయింది') :
               syncStatus === 'conflict' ? label('Another device saved changes. Keep this version separately or restore the cloud version.', 'వేరే పరికరంలో మార్పులు ఉన్నాయి. ఈ కాపీని విడిగా ఉంచండి లేదా క్లౌడ్ కాపీని పొందండి.') :
               syncStatus === 'offline' ? label('Saved on this device. Cloud unavailable. Will retry.', 'ఈ పరికరంలో సేవ్ అయింది. క్లౌడ్ కోసం మళ్లీ ప్రయత్నిస్తాం.') : label('Sync pending', 'సింక్ పెండింగ్')}</p>
@@ -774,6 +778,8 @@ export default function App() {
               <button className={`flex-1 py-2 rounded-lg border text-sm font-bold ${darkMode ? 'border-gray-600 hover:bg-gray-700 text-white' : 'hover:bg-gray-100 text-black'}`} onClick={() => alert("JSON Export copied to clipboard!")}>{t.exportBtn}</button>
               <button className={`flex-1 py-2 rounded-lg border text-sm font-bold ${darkMode ? 'border-gray-600 hover:bg-gray-700 text-white' : 'hover:bg-gray-100 text-black'}`} onClick={() => alert("Select a JSON file to import (Mockup)")}>{t.importBtn}</button>
             </div>
+              </>
+            )}
           </div>
 
           <div className="text-center space-y-1 opacity-60 text-sm pt-4">
