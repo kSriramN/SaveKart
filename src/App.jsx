@@ -147,11 +147,9 @@ export default function App() {
   const syncStatus = useSyncStatus();
   useEffect(startSync, []);
   const [activeTab, setActiveTab] = useState('input');
-  const [target, setTarget] = useState('list');
-  const [entry, setEntry] = useState(null);
-  const destinationDialog = useRef(null);
-  const purchaseDialog = useRef(null);
-  const [priceChanged, setPriceChanged] = useState(false);
+  const [templateId, setTemplateId] = useState('');
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const addingToList = activeTab === 'list-entry';
   const [templateName, setTemplateName] = useState('');
   const lists = data.lists ?? initialLists;
   const list = lists.find(row => row.id === data.selectedList) ?? lists[0];
@@ -188,9 +186,9 @@ export default function App() {
   const [newCatInput, setNewCatInput] = useState('');
 
   const [newItemName, setNewItemName] = useState('');
-  const [newItemQty, setNewItemQty] = useState(1);
+  const [newItemQty, setNewItemQty] = useState('');
   const [newItemUnit, setNewItemUnit] = useState('');
-  const [newItemCategory, setNewItemCategory] = useState('cat_regular');
+  const [newItemCategory, setNewItemCategory] = useState('');
   
   const [rawInput, setRawInput] = useState('');
   const [isScanning, setIsScanning] = useState(false);
@@ -199,9 +197,6 @@ export default function App() {
   const [editData, setEditData] = useState(null);
 
   const t = translations[lang];
-  const dialogClass = `m-auto w-[calc(100%-2rem)] max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl p-5 space-y-3 backdrop:bg-black/60 ${darkMode ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'}`;
-  const optionClass = 'block w-full text-left border rounded-lg p-3 [overflow-wrap:anywhere]';
-
   const baseInputClass = 'min-w-0 max-w-full ' + (darkMode 
     ? 'bg-gray-700 text-white border-gray-600 focus:ring-blue-400' 
     : 'bg-white text-black border-gray-300 focus:ring-blue-500');
@@ -250,45 +245,31 @@ export default function App() {
     else { navigator.clipboard.writeText(shareText); alert("Copied to clipboard!"); }
   };
 
-  function chooseDestination(added, bulk = false) {
+  function addItems(added, bulk = false) {
     if (!added.length) return;
-    setEntry({ added, bulk });
-    destinationDialog.current.showModal();
-  }
-
-  function saveEntry(destination) {
-    const { added, bulk } = entry;
-    if (destination === 'draft') {
-      write(current => ({ draft: [...(current.draft ?? []), ...added] }));
-      setTarget('draft');
-    } else if (destination === 'new-list' || destination === 'new-template') {
-      const newList = destination === 'new-list';
-      const name = prompt(newList ? label('List name', 'జాబితా పేరు') : label('Template name', 'టెంప్లేట్ పేరు'));
-      if (!name?.trim()) return;
-      if (newList) createList(name, added);
-      else saveTemplate(added, name);
-    } else if (destination.startsWith('template:')) {
-      const id = destination.slice(9);
-      write(current => ({ templates: current.templates.map(row => row.id === id
-        ? { ...row, list: [...row.list, ...added] } : row) }));
-      setActiveTab('templates');
-    } else {
-      write(current => ({
-        lists: (current.lists ?? initialLists).map(row => row.id === destination
-          ? { ...row, items: [...row.items, ...added] } : row),
-        selectedList: destination
-      }));
+    if (addingToList) {
+      updateList(row => ({ items: [...row.items, ...added] }));
       setActiveTab('list');
+    } else if (templateId && templates.some(row => row.id === templateId)) {
+      write(current => ({ templates: current.templates.map(row => row.id === templateId
+        ? { ...row, list: [...row.list, ...added] } : row) }));
+    } else {
+      const name = newTemplateName.trim();
+      if (!name) {
+        document.getElementById('new-template-name')?.focus();
+        showToast(label('Enter a template name', 'టెంప్లేట్ పేరు ఇవ్వండి'));
+        return;
+      }
+      const id = crypto.randomUUID();
+      write(current => ({ templates: [...(current.templates ?? []), { id, name, list: added }] }));
+      setTemplateId(id);
+      setNewTemplateName('');
     }
     if (bulk) setRawInput('');
-    else {
-      setNewItemName('');
-      setNewItemQty(1);
-      setNewItemUnit('');
-      setNewItemCategory('cat_regular');
-    }
-    destinationDialog.current.close();
-    setEntry(null);
+    else setNewItemName('');
+    setNewItemQty('');
+    setNewItemUnit('');
+    setNewItemCategory('');
     showToast(t.itemAddedToast);
   }
 
@@ -309,8 +290,8 @@ export default function App() {
     setActiveTab('list');
   }
 
-  function openEntry(destination) {
-    setTarget(destination);
+  function openEntry(id) {
+    setTemplateId(id);
     setActiveTab('input');
   }
 
@@ -350,22 +331,26 @@ export default function App() {
       return {
         id: crypto.randomUUID(),
         name: name || clean,
-        quantity: quantity,
+        quantity: quantity || `${newItemQty} ${newItemUnit}`.trim(),
         actualPrice: 0,
         status: 'pending',
-        categoryId: 'cat_uncategorized',
+        categoryId: newItemCategory,
         isBogo: lower.includes('bogo') || lower.includes('free') || lower.includes('ఉచితం')
       };
     }).filter(i => i !== null);
     
-    chooseDestination(parsedItems, true);
+    if (!newItemCategory || parsedItems.some(item => !(parseFloat(item.quantity) > 0))) {
+      showToast(label('Choose a category and enter a positive quantity for missing amounts.', 'వర్గం ఎంచుకుని పరిమాణం ఇవ్వండి.'));
+      return;
+    }
+    addItems(parsedItems, true);
  
   };
 
   const handleAddItem = (e) => {
     e.preventDefault();
-    if (!newItemName.trim()) return;
-    chooseDestination([{ 
+    if (!newItemName.trim() || !newItemCategory || !(Number(newItemQty) > 0)) return;
+    addItems([{ 
       id: crypto.randomUUID(), 
       name: newItemName.trim(), 
       quantity: `${newItemQty} ${newItemUnit}`.trim(), 
@@ -439,13 +424,6 @@ export default function App() {
     setActiveTab('history');
   };
 
-  function saveEdit(status) {
-    updateItem({ ...editData, status, actualPrice: Number(editData.actualPrice) || 0 });
-    purchaseDialog.current.close();
-    setEditData(null);
-    setPriceChanged(false);
-  }
-
   const sortedItems = items.filter(item => item.status !== 'done').sort((a, b) => {
 
     const catIndexA = categories.findIndex(c => c.id === a.categoryId);
@@ -467,19 +445,17 @@ export default function App() {
         <h1 className="text-2xl font-bold text-blue-600">{t.appTitle}</h1>
       </header>
       
-      {activeTab === 'input' && (
+      {(activeTab === 'input' || addingToList) && (
         <div className="space-y-6 print:hidden">
           <div className={`p-4 rounded-xl shadow-sm border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
             <p className="text-center text-green-600 font-bold mb-3">{t.saveTag}</p>
             
             <form onSubmit={handleAddItem} className="space-y-4">
-              <input type="text" placeholder={t.writePlaceholder} className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemName} onChange={(e) => setNewItemName(e.target.value)} />
+              <input type="text" required placeholder={t.writePlaceholder} className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemName} onChange={(e) => setNewItemName(e.target.value)} />
               
-              <details>
-                <summary className="cursor-pointer text-sm font-medium mb-2">{label('Quantity & category (optional)', 'పరిమాణం, వర్గం (ఐచ్ఛికం)')}</summary>
               <div className={`flex flex-wrap gap-2 items-center p-2 rounded-lg border ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50'}`}>
                 <label className="text-sm font-medium pl-1">{t.qtyLabel}</label>
-                <input type="number" step="any" className={`w-16 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemQty} onChange={(e) => setNewItemQty(e.target.value)} />
+                <input type="number" required min="0.000001" step="any" aria-label={t.qtyLabel} className={`w-20 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemQty} onChange={(e) => setNewItemQty(e.target.value)} />
                 <select className={`flex-1 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemUnit} onChange={(e) => setNewItemUnit(e.target.value)}>
                   <option value="">(None)</option>
                   <optgroup label={t.unitSolid}><option value="g">g</option><option value="kg">kg</option></optgroup>
@@ -489,12 +465,30 @@ export default function App() {
               
               <div className={`flex flex-wrap gap-2 items-center p-2 rounded-lg border ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50'}`}>
                  <label className="w-full text-sm font-medium pl-1">{t.categoryLabel}</label>
-                 <select className={`flex-1 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemCategory} onChange={(e) => setNewItemCategory(e.target.value)}>
-                    {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+                 <select required aria-label={t.categoryLabel} className={`flex-1 p-2 border rounded-md focus:outline-none focus:ring-2 ${baseInputClass}`} value={newItemCategory} onChange={(e) => setNewItemCategory(e.target.value)}>
+                    <option value="" disabled>{label('Choose category', 'వర్గం ఎంచుకోండి')}</option>
+                    {categories.filter(cat => cat.id !== 'cat_uncategorized').map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
                  </select>
               </div>
 
-              </details>
+              {addingToList ? (
+                <p className="font-bold">{list.name}</p>
+              ) : (
+                <div className="space-y-2">
+                  {templates.length > 0 && <label className="block text-sm font-medium">
+                    {label('Template', 'టెంప్లేట్')}
+                    <select className={baseInputClass + ' w-full p-3 border rounded-lg mt-1'}
+                      value={templateId} onChange={e => setTemplateId(e.target.value)}>
+                      <option value="">{label('+ New template', '+ కొత్త టెంప్లేట్')}</option>
+                      {templates.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+                    </select>
+                  </label>}
+                  {!templates.some(row => row.id === templateId) && <input id="new-template-name" required
+                    className={baseInputClass + ' w-full p-3 border rounded-lg'}
+                    placeholder={label('New template name', 'కొత్త టెంప్లేట్ పేరు')}
+                    value={newTemplateName} onChange={e => setNewTemplateName(e.target.value)} />}
+                </div>
+              )}
               <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg">{t.addBtn}</button>
             </form>
           </div>
@@ -518,10 +512,10 @@ export default function App() {
 
             <label className="block text-sm font-bold mb-2">{t.bulkTitle}</label>
             <textarea className={`w-full h-32 p-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${baseInputClass}`} placeholder="Paste list or scan a PRINTED receipt..." value={rawInput} onChange={(e) => setRawInput(e.target.value)} />
-            <p className="text-xs text-gray-500 mt-1 italic">{t.clearHint}</p>
+            <p className="text-sm mt-1">{label('The category above applies to every item. The quantity above fills in missing quantities.', 'పై వర్గం అన్ని వస్తువులకు వర్తిస్తుంది. పరిమాణం లేని వాటికి పై పరిమాణం వర్తిస్తుంది.')}</p>
             <button onClick={handleParseList} className="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-2 rounded-lg mt-3">{label('Add these items', 'ఈ వస్తువులు జోడించు')}</button>
           </div>
-          {(draft.length > 0 || target === 'draft') && <section className="space-y-3 border p-4 rounded-xl">
+          {(!addingToList && draft.length > 0) && <section className="space-y-3 border p-4 rounded-xl">
             <h2 className="font-bold">{label('Template draft', 'టెంప్లేట్ ముసాయిదా')} ({draft.length})</h2>
             {draft.map(item => <div key={item.id} className="flex justify-between">{item.name} {item.quantity}
               <button aria-label={'Remove ' + item.name} onClick={() => write(current => ({ draft: current.draft.filter(row => row.id !== item.id) }))}>×</button></div>)}
@@ -534,11 +528,11 @@ export default function App() {
 
       {activeTab === 'templates' && <section className="space-y-3">
         <h2 className="text-xl font-bold">{t.templatesTitle}</h2>
-        <button className="text-blue-600 font-bold" onClick={() => openEntry('draft')}>{label('New template', 'కొత్త టెంప్లేట్')}</button>
+        <button className="text-blue-600 font-bold" onClick={() => openEntry('')}>{label('New template', 'కొత్త టెంప్లేట్')}</button>
         {templates.map(row => <article key={row.id} className="border rounded-xl p-4 space-y-2">
           <h3 className="font-bold">{row.name}</h3><p>{row.list.map(item => item.name).join(', ')}</p>
           <div className="flex gap-4"><button className="text-blue-600" onClick={() => createList(row.name, row.list)}>{label('Use template', 'టెంప్లేట్ ఉపయోగించు')}</button>
-          <button onClick={() => openEntry('template:' + row.id)}>{t.addBtn}</button></div>
+          <button onClick={() => openEntry(row.id)}>{t.addBtn}</button></div>
         </article>)}
       </section>}
       {activeTab === 'list' && (
@@ -547,7 +541,7 @@ export default function App() {
             <select aria-label={t.tabList} className={baseInputClass + ' border rounded p-2 max-w-full'} value={list.id}
               onChange={e => field('selectedList')(e.target.value)}>{lists.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>
             <button onClick={() => createList(prompt(label('Custom list name', 'జాబితా పేరు')))}>{label('New list', 'కొత్త జాబితా')}</button>
-            <button className="text-blue-600 font-bold" onClick={() => openEntry('list')}>+ {t.addBtn}</button>
+            <button className="text-blue-600 font-bold" onClick={() => setActiveTab('list-entry')}>+ {t.addBtn}</button>
           </div>
           <div className={`p-3 rounded-xl shadow-sm border print:border-none print:shadow-none print:mb-4 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white'}`}>
             <input type="text" placeholder={t.storeNamePlaceholder} className={`w-full p-2 border-b font-bold focus:outline-none print:border-none print:p-0 print:text-xl ${darkMode ? 'bg-gray-800 text-white border-gray-600' : 'bg-white text-black'}`} value={storeName} onChange={(e) => setStoreName(e.target.value)} />
@@ -576,7 +570,7 @@ export default function App() {
               return (
                 <React.Fragment key={item.id}>
                   {showHeader && <div className={`text-xs font-bold px-3 py-1 ${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-700'}`}>{categories.find(c => c.id === item.categoryId)?.name}</div>}
-                  <div onClick={() => { setPriceChanged(false); setEditData({...item}); }} className={`p-3 border-b cursor-pointer flex flex-wrap gap-x-3 gap-y-2 justify-between items-center ${darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-700' : 'bg-yellow-100 border-yellow-200 hover:bg-yellow-50'}`}>
+                  <div onClick={() => { setEditData({...item}); }} className={`p-3 border-b cursor-pointer flex flex-wrap gap-x-3 gap-y-2 justify-between items-center ${darkMode ? 'bg-gray-800 border-gray-700 hover:bg-gray-700' : 'bg-yellow-100 border-yellow-200 hover:bg-yellow-50'}`}>
                     
                     {/* LEFT SIDE: Number, Icon, Name, Search, and Quantity */}
                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
@@ -629,7 +623,7 @@ export default function App() {
           {purchased.length > 0 && <details className="border rounded-xl p-3">
             <summary className="font-bold cursor-pointer">{label('Purchased', 'కొన్నవి')} ({purchased.length}) · {currency}{spent.toFixed(2)}</summary>
             {purchased.map(item => <div key={item.id} className="flex flex-wrap justify-between items-center gap-2 border-t mt-2 pt-2">
-              <button className="text-left" onClick={() => { setPriceChanged(false); setEditData({ ...item }); }}>
+              <button className="text-left" onClick={() => { setEditData({ ...item }); }}>
                 {item.name} · {item.quantity} · {currency}{item.actualPrice.toFixed(2)}
               </button>
               <button className="text-blue-500 font-bold" onClick={() => updateItem({ ...item, status: 'pending' })}>
@@ -771,7 +765,7 @@ export default function App() {
               <button onClick={async () => {
                 const key = prompt(label('Enter recovery key to open its cloud copy on this device', 'క్లౌడ్ కాపీ కోసం రికవరీ కీ ఇవ్వండి'))?.trim();
                 if (!key || !confirm(label('Replace the current view with this cloud copy?', 'ఈ పరికరంలో క్లౌడ్ కాపీ తెరవాలా?'))) return;
-                try { await restore(key); setTarget('draft'); } catch { alert(label('Could not restore. Check your key and connection.', 'రికవరీ కీ మరియు కనెక్షన్ తనిఖీ చేయండి.')); }
+                try { await restore(key); setTemplateId(''); } catch { alert(label('Could not restore. Check your key and connection.', 'రికవరీ కీ మరియు కనెక్షన్ తనిఖీ చేయండి.')); }
               }}>{label('Restore from cloud', 'క్లౌడ్ నుండి పొందండి')}</button>
             </div>
             <div className="flex gap-2">
@@ -801,7 +795,7 @@ export default function App() {
             : (darkMode ? 'text-slate-300' : 'text-slate-600');
           return (
             <button key={tab} type="button" aria-current={selected ? 'page' : undefined}
-              onClick={() => tab === 'input' ? openEntry('list') : setActiveTab(tab)}
+              onClick={() => setActiveTab(tab)}
               className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 py-1 text-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] ${colors}`}>
               <span className={`grid h-7 w-11 place-items-center rounded-full ${selected ? (darkMode ? 'bg-blue-950' : 'bg-blue-50') : ''}`}>
                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
@@ -813,38 +807,13 @@ export default function App() {
         })}
       </nav>
 
-      <dialog ref={destinationDialog} className={dialogClass} aria-labelledby="save-to" onCancel={() => setEntry(null)}>
-        <h2 id="save-to" className="text-lg font-bold">{label('Where should this go?', 'ఎక్కడ సేవ్ చేయాలి?')}</h2>
-        {entry && <p className="text-sm [overflow-wrap:anywhere]">{entry.added.map(i => i.name).join(', ')}</p>}
-        <h3 className="font-bold text-blue-500">{t.tabList}</h3>
-        {lists.map(row => <button key={row.id} className={optionClass} onClick={() => saveEntry(row.id)}>
-          {row.name}{row.id === list.id && target === 'list' ? ' ✓' : ''}
-        </button>)}
-        <button className={optionClass} onClick={() => saveEntry('new-list')}>+ {label('New list', 'కొత్త జాబితా')}</button>
-        <h3 className="font-bold text-blue-500">{t.templatesTitle}</h3>
-        {templates.map(row => <button key={row.id} className={optionClass} onClick={() => saveEntry('template:' + row.id)}>
-          {row.name}{target === 'template:' + row.id ? ' ✓' : ''}
-        </button>)}
-        <button className={optionClass} onClick={() => saveEntry('new-template')}>+ {label('New template', 'కొత్త టెంప్లేట్')}</button>
-        <button className={optionClass} onClick={() => saveEntry('draft')}>{label('Template draft', 'టెంప్లేట్ ముసాయిదా')}</button>
-        <button className="w-full py-2" onClick={() => { destinationDialog.current.close(); setEntry(null); }}>{t.cancelBtn}</button>
-      </dialog>
-      <dialog ref={purchaseDialog} className={dialogClass} aria-labelledby="purchase-title">
-        <h2 id="purchase-title" className="font-bold text-lg">{label('Mark as purchased?', 'కొన్నట్లు గుర్తించాలా?')}</h2>
-        <p className="[overflow-wrap:anywhere]">{editData?.name} · {currency}{editData?.actualPrice}</p>
-        <button className="w-full rounded-lg p-3 bg-green-700 text-white" onClick={() => saveEdit('done')}>{label('Yes, purchased', 'అవును, కొన్నాను')}</button>
-        <button className={optionClass} onClick={() => saveEdit('pending')}>{label('No, keep on list', 'లేదు, జాబితాలో ఉంచు')}</button>
-        <button className="w-full py-2" onClick={() => purchaseDialog.current.close()}>{t.cancelBtn}</button>
-      </dialog>
-
       {editData !== null && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 print:hidden">
           <form onSubmit={(e) => { 
             e.preventDefault();
             
-            if (priceChanged && editData.actualPrice !== '' && editData.status !== 'done') {
-              purchaseDialog.current.showModal();
-            } else saveEdit(editData.status); 
+            updateItem({ ...editData, actualPrice: Number(editData.actualPrice) || 0 });
+            setEditData(null);
           }} className={`max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 rounded-xl w-full max-w-xs space-y-4 border ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white text-gray-800'}`}>
             
             <h3 className="font-bold text-lg text-center">{t.pricePrompt}</h3>
@@ -861,7 +830,7 @@ export default function App() {
 
             <div>
               <label className="text-xs font-bold text-gray-500 uppercase">Price ({currency})</label>
-              <input type="number" min="0" step="any" autoFocus className={`w-full p-3 border rounded-lg text-xl text-center focus:outline-none focus:ring-2 ${baseInputClass}`} value={editData.actualPrice || ''} onChange={e => { setPriceChanged(true); setEditData({ ...editData, actualPrice: e.target.value }); }} />
+              <input type="number" min="0" step="any" autoFocus className={`w-full p-3 border rounded-lg text-xl text-center focus:outline-none focus:ring-2 ${baseInputClass}`} value={editData.actualPrice || ''} onChange={e => { setEditData({ ...editData, actualPrice: e.target.value }); }} />
             </div>
             
             <div className={`flex items-center gap-2 p-3 rounded-lg border justify-center ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-red-50 border-red-100'}`}>
